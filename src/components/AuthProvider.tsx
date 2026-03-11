@@ -23,8 +23,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    // 如果 supabase 未初始化（构建时），直接返回
+    if (!supabase) {
+      setLoading(false)
+      return
+    }
+
     // 获取当前会话
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data }: { data: { session: any } }) => {
+      const { session } = data
       setUser(session?.user ?? null)
       if (session?.user) {
         fetchProfile(session.user.id)
@@ -34,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
 
     // 监听认证状态变化
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
       setUser(session?.user ?? null)
       if (session?.user) {
         fetchProfile(session.user.id)
@@ -48,6 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function fetchProfile(userId: string) {
+    if (!supabase) return
+
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -61,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signIn(email: string, password: string) {
+    if (!supabase) return { error: new Error('Supabase not initialized') }
+
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -69,6 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signUp(email: string, password: string, username: string) {
+    if (!supabase) return { error: new Error('Supabase not initialized') }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -91,12 +104,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    if (!supabase) return
+
     await supabase.auth.signOut()
     setUser(null)
     setProfile(null)
   }
 
   async function updateProfile(updates: Partial<UserProfile>) {
+    if (!supabase) return { error: 'Supabase not initialized' }
     if (!user) return { error: '未登录' }
 
     const { error } = await supabase
@@ -112,6 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function getToken() {
+    if (!supabase) return null
+
     const { data: { session } } = await supabase.auth.getSession()
     return session?.access_token || null
   }
